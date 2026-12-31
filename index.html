@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Englisch Vokabeltrainer v6 (5. Klasse)</title>
+  <title>Englisch Vokabeltrainer v8 (5. Klasse)</title>
   <style>
     :root {
       --bg: #f4f7fb;
@@ -630,7 +630,16 @@
       "Unit 2 - Part B",
       "Unit 2 - Part C",
       "Saturday in Plymouth",
-      "Unit 3 - Clubs and hobbies"
+      "Unit 3 - Clubs and hobbies",
+      "Part A",
+      "Unit 3 - Part B",
+      "Unit 3 - Part C",
+      "Unit 3 - \"The captain’s ghost\"",
+      "Unit 4 - \"Plymouth - a city by the sea\"",
+      "Unit 4 - Part A",
+      "Unit 4 - Part B",
+      "Unit 4 - Part C",
+      "Unit 4 - PLAY The pepper smugglers"
     ];
 
     const SINGLE_VERBS_TO = new Set([
@@ -659,7 +668,16 @@
       if (p >= 48 && p <= 51) return { unit: "Unit 2", section: "Unit 2 - Part B" };
       if (p >= 52 && p <= 57) return { unit: "Unit 2", section: "Unit 2 - Part C" };
       if (p >= 58 && p <= 63) return { unit: "Unit 2", section: "Saturday in Plymouth" };
-      return { unit: "Unit 3", section: "Unit 3 - Clubs and hobbies" };
+      if (p >= 64 && p <= 65) return { unit: "Unit 3", section: "Unit 3 - Clubs and hobbies" };
+      if (p >= 66 && p <= 71) return { unit: "Unit 3", section: "Part A" };
+      if (p >= 72 && p <= 75) return { unit: "Unit 3", section: "Unit 3 - Part B" };
+      if (p >= 76 && p <= 79) return { unit: "Unit 3", section: "Unit 3 - Part C" };
+      if (p >= 80 && p <= 83) return { unit: "Unit 3", section: "Unit 3 - \"The captain’s ghost\"" };
+      if (p >= 84 && p <= 85) return { unit: "Unit 4", section: "Unit 4 - \"Plymouth - a city by the sea\"" };
+      if (p >= 86 && p <= 91) return { unit: "Unit 4", section: "Unit 4 - Part A" };
+      if (p >= 92 && p <= 97) return { unit: "Unit 4", section: "Unit 4 - Part B" };
+      if (p >= 98 && p <= 103) return { unit: "Unit 4", section: "Unit 4 - Part C" };
+      return { unit: "Unit 4", section: "Unit 4 - PLAY The pepper smugglers" };
     }
 
     function normalizeEnglishVerb(en) {
