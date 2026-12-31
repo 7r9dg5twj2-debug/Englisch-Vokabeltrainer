@@ -652,7 +652,7 @@
 
     function classifyByPage(page) {
       const p = Number(page);
-      if (!p || Number.isNaN(p)) return { unit: "Ohne Unit", section: "Ohne Überschrift" };
+      if (!p || Number.isNaN(p) || p < 8) return { unit: "Ohne Unit", section: "Ohne Überschrift" };
       if (p === 8 || p === 9) return { unit: "Here we go", section: "Here we go" };
       if (p === 10 || p === 11) return { unit: "Here we go", section: "Welcome to Plymouth" };
       if (p === 12 || p === 13) return { unit: "Here we go", section: "My Plymouth photos" };
@@ -687,6 +687,17 @@
         return "to " + clean;
       }
       return clean;
+    }
+
+    function reclassifyWords(words) {
+      if (!Array.isArray(words)) return;
+      words.forEach(w => {
+        if (w && w.page !== undefined && w.page !== null && w.page !== "") {
+          const cls = classifyByPage(w.page);
+          w.unit = cls.unit;
+          w.section = cls.section;
+        }
+      });
     }
 
     const STORAGE_KEY = "englisch_vokabeln_5kl_v4";
@@ -733,12 +744,15 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed.words)) {
+            reclassifyWords(parsed.words);
+            reclassifyWords(parsed.words);
             state = {
               words: parsed.words,
               selectedUnit: parsed.selectedUnit || "ALL",
               selectedSection: parsed.selectedSection || "ALL",
               maxPage: parsed.maxPage ? Number(parsed.maxPage) : null
             };
+            saveState();
             return;
           }
         }
