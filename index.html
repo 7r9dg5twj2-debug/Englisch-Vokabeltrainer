@@ -614,6 +614,8 @@
   </div>
 
   <script>
+
+
     const SECTION_ORDER = [
       "Here we go",
       "Welcome to Plymouth",
@@ -652,7 +654,7 @@
 
     function classifyByPage(page) {
       const p = Number(page);
-      if (!p || Number.isNaN(p) || p < 8) return { unit: "Ohne Unit", section: "Ohne Überschrift" };
+      if (!p || Number.isNaN(p)) return { unit: "Ohne Unit", section: "Ohne Überschrift" };
       if (p === 8 || p === 9) return { unit: "Here we go", section: "Here we go" };
       if (p === 10 || p === 11) return { unit: "Here we go", section: "Welcome to Plymouth" };
       if (p === 12 || p === 13) return { unit: "Here we go", section: "My Plymouth photos" };
@@ -679,6 +681,117 @@
       if (p >= 98 && p <= 103) return { unit: "Unit 4", section: "Unit 4 - Part C" };
       return { unit: "Unit 4", section: "Unit 4 - PLAY The pepper smugglers" };
     }
+// =====================================================================
+// PATCH: Nur der Teil für Abkürzungen (Kontraktionen), Punkte (...)
+// und Schrägstrich-Alternativen (/) zum Einfügen in vokabeltrainer.html
+// =====================================================================
+
+/**
+ * Normalisiert englische Eingaben und Zieltexte für einen toleranten Vergleich:
+ * - Vereinheitlicht gerade und typografische Apostrophe (' und ’)
+ * - Vereinheitlicht Auslassungspunkte (.., ..., ….., …) zu einem einheitlichen Marker
+ * - Löst bekannte Verb-Kontraktionen in ihre Langform auf (ohne Genitiv-'s zu zerstören)
+ * - Löst Slash-Alternativen nicht pauschal auf, das passiert separat in expandAlternatives()
+ */
+function normalizeEnglishForCompare(text) {
+  let s = String(text || "").trim().toLowerCase();
+
+  // 1. Typografische Apostrophe und Auslassungszeichen vereinheitlichen
+  s = s
+    .replace(/[’‘`´]/g, "'")
+    .replace(/…/g, "...");
+
+  // 2. Folgen aus 2 oder mehr Punkten (.., ..., .....) samt Leerzeichen davor/danach normalisieren
+  //    Beispiel: "They are ….." -> "they are ..." | "They're.." -> "they're ..."
+  s = s.replace(/\s*\.{2,}\s*/g, " ... ");
+
+  // 3. Bekannte Kurzformen (Kontraktionen) gezielt in Langformen umwandeln
+  //    Wichtig: Kein pauschales Ersetzen von "'s", damit Genitive wie "Silky's song" erhalten bleiben.
+  const contractions = [
+    [/\bi'm\b/g, "i am"],
+    [/\byou're\b/g, "you are"],
+    [/\bhe's\b/g, "he is"],
+    [/\bshe's\b/g, "she is"],
+    [/\bit's\b/g, "it is"],
+    [/\bwe're\b/g, "we are"],
+    [/\bthey're\b/g, "they are"],
+    [/\bwhat's\b/g, "what is"],
+    [/\bthat's\b/g, "that is"],
+    [/\bthere's\b/g, "there is"],
+    [/\bhere's\b/g, "here is"],
+    [/\blet's\b/g, "let us"],
+    [/\bi'd\b/g, "i would"],
+    [/\byou'd\b/g, "you would"],
+    [/\bhe'd\b/g, "he would"],
+    [/\bshe'd\b/g, "she would"],
+    [/\bwe'd\b/g, "we would"],
+    [/\bthey'd\b/g, "they would"],
+    [/\bisn't\b/g, "is not"],
+    [/\baren't\b/g, "are not"],
+    [/\bdoesn't\b/g, "does not"],
+    [/\bdon't\b/g, "do not"],
+    [/\bcan't\b/g, "cannot"],
+    [/\bcannot\b/g, "cannot"],
+    [/\bcan not\b/g, "cannot"]
+  ];
+
+  for (const [pattern, replacement] of contractions) {
+    s = s.replace(pattern, replacement);
+  }
+
+  // 4. Mehrfache Leerzeichen zusammenfassen und trimmen
+  s = s.replace(/\s+/g, " ").trim();
+  return s;
+}
+
+/**
+ * Zerlegt Zielvorgaben mit Schrägstrich-Alternativen (z. B. "lots of ... / a lot of ...")
+ * in einzelne gültige Vergleichsformen, ohne andere Zeichen zu verändern.
+ */
+function getAcceptedTargets(target) {
+  const raw = String(target || "").trim();
+  const variants = new Set([normalizeEnglishForCompare(raw)]);
+
+  // Fall 1: Vollständige Alternative mit " / " (z. B. "lots of ... / a lot of ...")
+  if (raw.includes(" / ")) {
+    raw.split(" / ").forEach(part => {
+      const norm = normalizeEnglishForCompare(part);
+      if (norm) variants.add(norm);
+    });
+  }
+
+  // Fall 2: Wort-/Muster-Alternative ohne Leerzeichen um "/" (z. B. "on Monday/Tuesday/...")
+  //         Akzeptiert neben der Gesamtform auch Varianten mit einem einzelnen Begriff.
+  if (/[^\s/]+\/[^\s/]+/.test(raw) && !raw.includes(" / ")) {
+    const match = raw.match(/^(.*?)([^\s/]+(?:\/[^\s/]+)+)(.*)$/);
+    if (match) {
+      const prefix = match[1];
+      const options = match[2].split("/");
+      const suffix = match[3];
+      options.forEach(opt => {
+        const cleanedOpt = opt.trim();
+        if (cleanedOpt && cleanedOpt !== "...") {
+          variants.add(normalizeEnglishForCompare(`${prefix}${cleanedOpt}${suffix}`));
+        }
+      });
+    }
+  }
+
+  return Array.from(variants);
+}
+
+/**
+ * Prüft auf exakte Übereinstimmung unter Berücksichtigung von:
+ * - Groß-/Kleinschreibung? (Hier: nur Kontraktionen, Punkte und Slash-Alternativen;
+ *   für die Zählung als "Korrekt" wird exakt gegen die normalisierte Form geprüft.)
+ */
+function isExactMatchNormalized(input, target) {
+  const normInput = normalizeEnglishForCompare(input);
+  if (!normInput) return false;
+  const accepted = getAcceptedTargets(target);
+  return accepted.includes(normInput);
+}
+
 
     function normalizeEnglishVerb(en) {
       const clean = String(en || "").trim();
@@ -687,17 +800,6 @@
         return "to " + clean;
       }
       return clean;
-    }
-
-    function reclassifyWords(words) {
-      if (!Array.isArray(words)) return;
-      words.forEach(w => {
-        if (w && w.page !== undefined && w.page !== null && w.page !== "") {
-          const cls = classifyByPage(w.page);
-          w.unit = cls.unit;
-          w.section = cls.section;
-        }
-      });
     }
 
     const STORAGE_KEY = "englisch_vokabeln_5kl_v4";
@@ -744,15 +846,12 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed.words)) {
-            reclassifyWords(parsed.words);
-            reclassifyWords(parsed.words);
             state = {
               words: parsed.words,
               selectedUnit: parsed.selectedUnit || "ALL",
               selectedSection: parsed.selectedSection || "ALL",
               maxPage: parsed.maxPage ? Number(parsed.maxPage) : null
             };
-            saveState();
             return;
           }
         }
@@ -801,15 +900,34 @@
       return dp[m][n];
     }
 
-    function isTypo(input, target) {
-      const a = input.trim().toLowerCase();
-      const b = target.trim().toLowerCase();
-      if (!a || a === b) return false;
-      const dist = levenshtein(a, b);
-      if (b.length <= 4) return dist === 1;
-      if (b.length <= 8) return dist <= 2;
-      return dist <= 3;
-    }
+  //  function isTypo(input, target) {
+    //  const a = input.trim().toLowerCase();
+      //const b = target.trim().toLowerCase();
+      //if (!a || a === b) return false;
+      //const dist = levenshtein(a, b);
+      //if (b.length <= 4) return dist === 1;
+      //if (b.length <= 8) return dist <= 2;
+      //return dist <= 3;
+    //}
+
+/**
+ * Aktualisierte Tippfehler-Prüfung:
+ * Nutzt dieselbe Normalisierung wie isExactMatchNormalized(), sodass
+ * Tippfehler auch bei Kurz-/Langformen oder Punkten fair erkannt werden.
+ */
+function isTypo(input, target) {
+  const a = normalizeEnglishForCompare(input);
+  if (!a) return false;
+  const accepted = getAcceptedTargets(target);
+  if (accepted.includes(a)) return false;
+
+  return accepted.some(b => {
+    const dist = levenshtein(a, b);
+    if (b.length <= 4) return dist === 1;
+    if (b.length <= 8) return dist <= 2;
+    return dist <= 3;
+  });
+}
 
     function escapeHtml(str) {
       return String(str).replace(/[&<>"']/g, s => ({
@@ -1153,7 +1271,8 @@
       document.getElementById("checkBtn").disabled = true;
       sessionPracticed++;
 
-      const exactMatch = val === currentWord.en;
+      //const exactMatch = val === currentWord.en;
+      const exactMatch = isExactMatchNormalized(val, currentWord.en);
 
       if (exactMatch) {
         currentWord.status = "correct";
